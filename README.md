@@ -21,7 +21,6 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ./scripts/test.sh
 
-q
 
 
 ```
