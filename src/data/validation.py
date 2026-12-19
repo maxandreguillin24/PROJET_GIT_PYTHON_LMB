@@ -5,6 +5,9 @@ from datetime import date
 def is_valid_price(price):
     """Check if a price is numeric, finite and strictly positive."""
 
+    if isinstance(price, bool):
+        return False
+
     try:
         price = float(price)
     except (ValueError, TypeError):
@@ -33,7 +36,11 @@ def is_valid_symbol(symbol):
 
 
 def validate_data(rows):
-    """Validate and clean financial market data."""
+    """Validate and clean financial market data.
+
+    Identical duplicates are removed without increasing the rejection count.
+    Conflicting prices for the same date and symbol raise a ValueError.
+    """
 
     prices = {}
     rejected = {symbol: 0 for symbol in VALID_SYMBOLS}

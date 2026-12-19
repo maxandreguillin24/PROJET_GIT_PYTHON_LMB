@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.data.validation import validate_data
+from src.data.validation import is_valid_price, validate_data
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -48,6 +48,11 @@ def test_invalid_symbol():
 
     assert len(cleaned) == 8
     assert rejected["UNKNOWN"] == 1
+
+
+def test_boolean_prices():
+    assert is_valid_price(True) is False
+    assert is_valid_price(False) is False
 
 
 def test_missing_date():
