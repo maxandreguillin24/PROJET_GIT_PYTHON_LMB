@@ -12,3 +12,16 @@ Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquid
 - **Baptiste Jouve** — données, jeux d'essai, intégration et vérification sur clone propre
 - **Maxandre Guillin** — dépôt, Issues, cadrage, calculs financiers, tests et CI
 - **Louis Hohwald** — interface Dash, environnement Linux et documentation de reproduction
+## Installation et vérifications (Linux / Codespaces)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+./scripts/test.sh
+
+q
+
+
+```
