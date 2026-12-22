@@ -1,4 +1,4 @@
-"""Financial alignment and analytics calculations for MarketPulse (P08)."""
+﻿"""Financial alignment and analytics calculations for MarketPulse (P08)."""
 
 from datetime import date, timedelta
 
@@ -97,8 +97,9 @@ def compute_kpis(
     if benchmark not in series:
         raise ValueError(f"Benchmark '{benchmark}' is missing from aligned series.")
 
-	perf_pct = {
-        symbol: ((prices[-1] / prices[0]) - 1.0) * 100.0 for symbol, prices in series.items()}
+    perf_pct = {
+        symbol: ((prices[-1] / prices[0]) - 1.0) * 100.0 for symbol, prices in series.items()
+    }
     bench_perf = perf_pct[benchmark]
 
     kpis: dict[str, dict[str, float | None]] = {}
@@ -130,4 +131,4 @@ def build_analytics_snapshot(
             symbol: compute_cumulative_returns(px) for symbol, px in series.items()
         },
         "kpis": compute_kpis(series, benchmark=benchmark),
-    	}
+    }
