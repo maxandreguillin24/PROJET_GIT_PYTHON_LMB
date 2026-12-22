@@ -67,9 +67,7 @@ def align_common_dates(
     excluded_dates = sorted(all_dates - common_dates_set)
 
     if len(common_dates) < 2:
-        raise ValueError(
-            f"At least 2 common dates are required, found {len(common_dates)}."
-        )
+        raise ValueError(f"At least 2 common dates are required, found {len(common_dates)}.")
 
     series = {symbol: [by_symbol[symbol][d] for d in common_dates] for symbol in symbols}
     return common_dates, series, excluded_dates
@@ -99,10 +97,8 @@ def compute_kpis(
     if benchmark not in series:
         raise ValueError(f"Benchmark '{benchmark}' is missing from aligned series.")
 
-    perf_pct = {
-        symbol: ((prices[-1] / prices[0]) - 1.0) * 100.0
-        for symbol, prices in series.items()
-    }
+	perf_pct = {
+        symbol: ((prices[-1] / prices[0]) - 1.0) * 100.0 for symbol, prices in series.items()}
     bench_perf = perf_pct[benchmark]
 
     kpis: dict[str, dict[str, float | None]] = {}
@@ -134,4 +130,4 @@ def build_analytics_snapshot(
             symbol: compute_cumulative_returns(px) for symbol, px in series.items()
         },
         "kpis": compute_kpis(series, benchmark=benchmark),
-    }
+    	}
