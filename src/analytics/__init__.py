@@ -7,7 +7,7 @@ from .calculations import (
     compute_base_100,
     compute_cumulative_returns,
     compute_kpis,
-    filter_by_period,
+    filter_rows_by_period,
 )
 
 __all__ = [
@@ -19,5 +19,5 @@ __all__ = [
     "compute_base_100",
     "compute_cumulative_returns",
     "compute_kpis",
-    "filter_by_period",
+    "filter_rows_by_period",
 ]

@@ -12,11 +12,37 @@ PERIOD_DAYS = {
 }
 
 
+def filter_rows_by_period(
+    rows: list[dict],
+    period: str = "1Y",
+    symbols: tuple[str, ...] = INSTRUMENT_SYMBOLS,
+) -> list[dict]:
+    """Filter raw normalized rows to a period window ending at the latest date."""
+    if not rows:
+        raise ValueError("Input data is empty.")
+    if period not in PERIOD_DAYS:
+        valid = ", ".join(PERIOD_DAYS)
+        raise ValueError(f"Unsupported period '{period}'. Expected one of: {valid}.")
+
+    relevant_dates = [row["date"] for row in rows if row.get("symbol") in symbols]
+    if not relevant_dates:
+        raise ValueError("No valid instrument data found.")
+
+    end_date = date.fromisoformat(max(relevant_dates))
+    start_date = end_date - timedelta(days=PERIOD_DAYS[period])
+
+    return [
+        row
+        for row in rows
+        if row.get("symbol") in symbols and date.fromisoformat(row["date"]) >= start_date
+    ]
+
+
 def align_common_dates(
     rows: list[dict],
     symbols: tuple[str, ...] = INSTRUMENT_SYMBOLS,
-) -> tuple[list[str], dict[str, list[float]]]:
-    """Align normalized rows ({date, symbol, price}) on common sorted dates."""
+) -> tuple[list[str], dict[str, list[float]], list[str]]:
+    """Align normalized rows on common sorted dates and return excluded dates."""
     if not rows:
         raise ValueError("Input data is empty.")
 
@@ -35,42 +61,18 @@ def align_common_dates(
         if not by_symbol[symbol]:
             raise ValueError(f"Empty series for {symbol}.")
 
-    common_dates = sorted(set.intersection(*(set(by_symbol[s].keys()) for s in symbols)))
+    all_dates = set.union(*(set(by_symbol[s].keys()) for s in symbols))
+    common_dates_set = set.intersection(*(set(by_symbol[s].keys()) for s in symbols))
+    common_dates = sorted(common_dates_set)
+    excluded_dates = sorted(all_dates - common_dates_set)
+
     if len(common_dates) < 2:
         raise ValueError(
             f"At least 2 common dates are required, found {len(common_dates)}."
         )
 
     series = {symbol: [by_symbol[symbol][d] for d in common_dates] for symbol in symbols}
-    return common_dates, series
-
-
-def filter_by_period(
-    dates: list[str],
-    series: dict[str, list[float]],
-    period: str = "1Y",
-) -> tuple[list[str], dict[str, list[float]]]:
-    """Filter aligned series to a requested window relative to the latest date."""
-    if period not in PERIOD_DAYS:
-        valid = ", ".join(PERIOD_DAYS)
-        raise ValueError(f"Unsupported period '{period}'. Expected one of: {valid}.")
-
-    end_date = date.fromisoformat(dates[-1])
-    start_date = end_date - timedelta(days=PERIOD_DAYS[period])
-    keep_indices = [
-        i for i, day in enumerate(dates) if date.fromisoformat(day) >= start_date
-    ]
-    if len(keep_indices) < 2:
-        raise ValueError(
-            f"At least 2 common dates are required for period '{period}', "
-            f"found {len(keep_indices)}."
-        )
-
-    filtered_dates = [dates[i] for i in keep_indices]
-    filtered_series = {
-        symbol: [prices[i] for i in keep_indices] for symbol, prices in series.items()
-    }
-    return filtered_dates, filtered_series
+    return common_dates, series, excluded_dates
 
 
 def compute_base_100(prices: list[float]) -> list[float]:
@@ -118,13 +120,14 @@ def build_analytics_snapshot(
     period: str = "1Y",
     benchmark: str = BENCHMARK_SYMBOL,
 ) -> dict:
-    """Build the full aligned analytics snapshot ready for Dash UI consumption."""
-    dates, series = align_common_dates(rows)
-    dates, series = filter_by_period(dates, series, period=period)
+    """Filter by period first, align common dates, and build the Dash snapshot."""
+    period_rows = filter_rows_by_period(rows, period=period)
+    dates, series, excluded_dates = align_common_dates(period_rows)
 
     return {
         "period": period,
         "dates": dates,
+        "excluded_dates": excluded_dates,
         "prices": series,
         "base_100": {symbol: compute_base_100(px) for symbol, px in series.items()},
         "cumulative_return_pct": {

@@ -6,7 +6,7 @@ from analytics.calculations import (
     compute_base_100,
     compute_cumulative_returns,
     compute_kpis,
-    filter_by_period,
+    filter_rows_by_period,
 )
 
 
@@ -31,8 +31,9 @@ def _sample_rows() -> list[dict]:
 
 
 def test_align_common_dates():
-    dates, series = align_common_dates(_sample_rows())
+    dates, series, excluded = align_common_dates(_sample_rows())
     assert dates == ["2026-01-01", "2026-01-15", "2026-03-10"]
+    assert excluded == ["2026-01-02"]
     assert series["TTE.PA"] == [100.0, 110.0, 120.0]
     assert series["AI.PA"] == [50.0, 55.0, 60.0]
     assert series["^FCHI"] == [200.0, 210.0, 220.0]
@@ -72,16 +73,22 @@ def test_kpis_spread_in_pp():
     assert kpis["^FCHI"]["spread_vs_benchmark_pp"] is None
 
 
-def test_filter_by_period_and_snapshot():
+def test_filter_before_align_and_snapshot():
     rows = _sample_rows()
-    dates, series = align_common_dates(rows)
-	with pytest.raises(ValueError, match="At least 2 common dates"):
-        filter_by_period(dates, series, period="1M")
+    # Add a newer incomplete date (missing AI.PA):
+    # window 1M should anchor on 2026-03-20 (not 2026-03-10), leaving < 2 common dates
+    rows_with_incomplete_latest = rows + [
+        {"date": "2026-03-20", "symbol": "TTE.PA", "price": 122.0},
+        {"date": "2026-03-20", "symbol": "^FCHI", "price": 222.0},
+    ]
+    with pytest.raises(ValueError, match="At least 2 common dates"):
+        build_analytics_snapshot(rows_with_incomplete_latest, period="1M")
 
     with pytest.raises(ValueError, match="Unsupported period"):
-        build_analytics_snapshot(rows, period="2Y")
+        filter_rows_by_period(rows, period="2Y")
 
     snapshot = build_analytics_snapshot(rows, period="1Y")
     assert snapshot["dates"] == ["2026-01-01", "2026-01-15", "2026-03-10"]
+    assert snapshot["excluded_dates"] == ["2026-01-02"]
     assert snapshot["base_100"]["TTE.PA"] == pytest.approx([100.0, 110.0, 120.0])
     assert snapshot["kpis"]["TTE.PA"]["spread_vs_benchmark_pp"] == pytest.approx(10.0)
