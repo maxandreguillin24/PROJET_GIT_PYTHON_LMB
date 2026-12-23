@@ -1,6 +1,6 @@
-"""Offline tests for the MarketPulse Dash application (P09)."""
+"""Offline tests for the MarketPulse Dash application (P09 / P11)."""
 
-from app.main import create_app, load_fixture_rows
+from app.main import create_app, load_fixture_rows, load_market_rows
 
 
 def _get_update_callback(dash_app):
@@ -9,11 +9,29 @@ def _get_update_callback(dash_app):
     raise AssertionError("No callback registered on Dash app.")
 
 
-def test_app_initializes_offline_with_fixture():
-    rows = load_fixture_rows()
+def test_app_initializes_offline_via_pipeline():
+    rows, source_label, warning, metadata = load_market_rows(use_live=False)
+    assert "HORS LIGNE" in source_label
+    assert warning is None
+    assert metadata["effective_start"] == "2026-03-02"
+    assert metadata["effective_end"] == "2026-03-04"
+
     dash_app = create_app(rows=rows)
     assert dash_app.title == "MarketPulse"
     assert dash_app.layout is not None
+
+
+def test_app_falls_back_cleanly_when_live_source_fails(monkeypatch):
+    def broken_fetch(symbols, start, end):
+        raise RuntimeError("Simulated Yahoo outage")
+
+    monkeypatch.setattr("app.main.fetch_prices", broken_fetch)
+    rows, source_label, warning, metadata = load_market_rows(use_live=True)
+
+    assert len(rows) == 9
+    assert "repli" in source_label.lower()
+    assert warning is not None
+    assert metadata["effective_start"] == "2026-03-02"
 
 
 def test_dashboard_callback_returns_kpis_and_three_traces():
@@ -30,6 +48,19 @@ def test_dashboard_callback_returns_kpis_and_three_traces():
     assert "^FCHI" in trace_names
     assert "TTE.PA" in trace_names
     assert "AI.PA" in trace_names
+
+
+def test_dashboard_callback_base_100_starts_at_100():
+    rows = load_fixture_rows()
+    dash_app = create_app(rows=rows)
+    update_fn = _get_update_callback(dash_app)
+
+    _, figure, error_banner = update_fn("1Y", "base_100", rows)
+
+    assert error_banner is None
+    assert len(figure.data) == 3
+    for trace in figure.data:
+        assert trace.y[0] == 100.0
 
 
 def test_dashboard_callback_cumulative_return_mode():
@@ -69,16 +100,3 @@ def test_dashboard_callback_handles_insufficient_common_dates():
     assert kpis == []
     assert len(figure.data) == 0
     assert error_banner is not None
-
-
-def test_dashboard_callback_base_100_starts_at_100():
-    rows = load_fixture_rows()
-    dash_app = create_app(rows=rows)
-    update_fn = _get_update_callback(dash_app)
-
-    _, figure, error_banner = update_fn("1Y", "base_100", rows)
-
-    assert error_banner is None
-    assert len(figure.data) == 3
-    for trace in figure.data:
-        assert trace.y[0] == 100.0
