@@ -69,3 +69,16 @@ def test_dashboard_callback_handles_insufficient_common_dates():
     assert kpis == []
     assert len(figure.data) == 0
     assert error_banner is not None
+
+
+def test_dashboard_callback_base_100_starts_at_100():
+    rows = load_fixture_rows()
+    dash_app = create_app(rows=rows)
+    update_fn = _get_update_callback(dash_app)
+
+    _, figure, error_banner = update_fn("1Y", "base_100", rows)
+
+    assert error_banner is None
+    assert len(figure.data) == 3
+    for trace in figure.data:
+        assert trace.y[0] == 100.0
