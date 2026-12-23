@@ -1,4 +1,4 @@
-﻿"""Financial alignment and analytics calculations for MarketPulse (P08)."""
+"""Financial alignment and analytics calculations for MarketPulse (P08)."""
 
 from datetime import date, timedelta
 
