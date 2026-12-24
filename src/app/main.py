@@ -1,8 +1,7 @@
-"""Dash application for MarketPulse comparing ^FCHI, TTE.PA and AI.PA."""
+"""Dash application for MarketPulse comparing ^FCHI, TTE.PA and AI.PA via src.pipeline."""
 
 from __future__ import annotations
 
-import csv
 import os
 from datetime import date, timedelta
 from pathlib import Path
@@ -19,8 +18,7 @@ try:
         build_analytics_snapshot,
     )
     from data.fetch import fetch_prices
-    from data.preprocessing import normalize_prices
-    from data.validation import validate_data
+    from pipeline import build_comparison
 except ModuleNotFoundError:  # pragma: no cover
     from src.analytics.calculations import (
         BENCHMARK_SYMBOL,
@@ -29,8 +27,7 @@ except ModuleNotFoundError:  # pragma: no cover
         build_analytics_snapshot,
     )
     from src.data.fetch import fetch_prices
-    from src.data.preprocessing import normalize_prices
-    from src.data.validation import validate_data
+    from src.pipeline import build_comparison
 
 INSTRUMENT_LABELS = {
     "^FCHI": "CAC 40 (^FCHI) — Benchmark",
@@ -48,24 +45,68 @@ DEFAULT_FIXTURE_PATH = (
 )
 
 
-def load_fixture_rows(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> list[dict]:
-    """Load and validate offline CSV fixture rows without network calls."""
+def fixture_source(
+    symbols,
+    start: str,
+    end: str,
+    fixture_path: Path = DEFAULT_FIXTURE_PATH,
+) -> dict:
+    """Provide offline CSV fixture data matching the fetch_prices contract."""
     if not fixture_path.exists():
         raise FileNotFoundError(f"Offline fixture not found: {fixture_path}")
 
-    with fixture_path.open("r", encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        raw_rows = list(reader)
+    data = pd.read_csv(fixture_path, parse_dates=["date"])
+    prices = data.pivot(index="date", columns="symbol", values="price")
 
-    cleaned, _ = validate_data(raw_rows)
-    return cleaned
+    return {
+        "prices": prices[list(symbols)].sort_index(),
+        "metadata": {
+            "source": f"Fixture hors ligne ({fixture_path.name})",
+            "interval": "1d",
+            "timezone": "Europe/Paris",
+            "start": start,
+            "end": end,
+        },
+    }
+
+
+def _fixture_date_bounds(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> tuple[str, str]:
+    """Read min and max ISO dates from the offline CSV fixture."""
+    data = pd.read_csv(fixture_path)
+    dates = data["date"].astype(str)
+    return str(dates.min()), str(dates.max())
+
+
+def _snapshot_to_rows(snapshot: dict) -> list[dict]:
+    """Extract normalized rows from a build_comparison snapshot."""
+    return [
+        {"date": day, "symbol": symbol, "price": snapshot["prices"][symbol][idx]}
+        for idx, day in enumerate(snapshot["dates"])
+        for symbol in INSTRUMENT_SYMBOLS
+    ]
+
+
+def _load_fixture_snapshot(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> dict:
+    """Build an analytics snapshot from the offline CSV fixture."""
+    start, end = _fixture_date_bounds(fixture_path)
+    return build_comparison(
+        lambda syms, s, e: fixture_source(syms, s, e, fixture_path=fixture_path),
+        start,
+        end,
+        period="1Y",
+    )
+
+
+def load_fixture_rows(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> list[dict]:
+    """Load validated rows from the offline CSV fixture via build_comparison."""
+    return _snapshot_to_rows(_load_fixture_snapshot(fixture_path))
 
 
 def load_market_rows(
     use_live: bool | None = None,
     fixture_path: Path = DEFAULT_FIXTURE_PATH,
-) -> tuple[list[dict], str, str | None]:
-    """Load normalized market rows from Yahoo Finance or offline fixture fallback."""
+) -> tuple[list[dict], str, str | None, dict]:
+    """Load market rows through build_comparison with automatic offline fallback."""
     if use_live is None:
         use_live = os.getenv("MARKETPULSE_LIVE", "0") == "1"
 
@@ -73,24 +114,28 @@ def load_market_rows(
         try:
             end_day = pd.Timestamp.now(tz="Europe/Paris").date() - timedelta(days=1)
             start_day = end_day - timedelta(days=365)
-            raw = fetch_prices(
-                symbols=INSTRUMENT_SYMBOLS,
-                start=start_day.isoformat(),
-                end=end_day.isoformat(),
+            snapshot = build_comparison(
+                fetch_prices,
+                start_day.isoformat(),
+                end_day.isoformat(),
+                period="1Y",
             )
-            normalized = normalize_prices(raw)
-            rows = normalized["prices"].to_dict("records")
-            return rows, "LIVE (Yahoo Finance)", None
+            return _snapshot_to_rows(snapshot), "LIVE (Yahoo Finance)", None, snapshot["metadata"]
         except Exception as exc:
-            rows = load_fixture_rows(fixture_path)
+            snapshot = _load_fixture_snapshot(fixture_path)
             warning = (
                 f"Source LIVE indisponible ({exc}). "
                 "Repli automatique sur le jeu d'essai hors ligne."
             )
-            return rows, "HORS LIGNE (repli fixture)", warning
+            return (
+                _snapshot_to_rows(snapshot),
+                "HORS LIGNE (repli fixture)",
+                warning,
+                snapshot["metadata"],
+            )
 
-    rows = load_fixture_rows(fixture_path)
-    return rows, "HORS LIGNE (fixture locale)", None
+    snapshot = _load_fixture_snapshot(fixture_path)
+    return _snapshot_to_rows(snapshot), "HORS LIGNE (fixture locale)", None, snapshot["metadata"]
 
 
 def _build_empty_figure(message: str) -> go.Figure:
@@ -191,6 +236,7 @@ def build_layout(
     rows: list[dict],
     source_label: str,
     warning_message: str | None = None,
+    metadata: dict | None = None,
 ) -> html.Div:
     """Build the MarketPulse Dash layout."""
     banner_children = []
@@ -209,6 +255,12 @@ def build_layout(
             )
         )
 
+    effective_info = ""
+    if metadata and metadata.get("effective_start") and metadata.get("effective_end"):
+        effective_info = (
+            f" | Fenêtre effective : {metadata['effective_start']} → {metadata['effective_end']}"
+        )
+
     return html.Div(
         [
             html.Header(
@@ -216,7 +268,7 @@ def build_layout(
                     html.H1("MarketPulse — Comparaison CAC 40, TotalEnergies & Air Liquide"),
                     html.P(
                         "Univers : ^FCHI (CAC 40), TTE.PA (TotalEnergies), AI.PA (Air Liquide) "
-                        "| Fréquence : quotidienne (dates communes)",
+                        f"| Fréquence : quotidienne (dates communes){effective_info}",
                         style={"margin": "4px 0"},
                     ),
                     html.Div(
@@ -307,11 +359,12 @@ def create_app(
 ) -> Dash:
     """Create and configure the MarketPulse Dash application."""
     if rows is None:
-        loaded_rows, source_label, warning_message = load_market_rows(use_live=use_live)
+        loaded_rows, source_label, warning_message, metadata = load_market_rows(use_live=use_live)
     else:
         loaded_rows = rows
         source_label = "HORS LIGNE (données injectées)"
         warning_message = None
+        metadata = None
 
     dash_app = Dash(__name__)
     dash_app.title = "MarketPulse"
@@ -319,6 +372,7 @@ def create_app(
         rows=loaded_rows,
         source_label=source_label,
         warning_message=warning_message,
+        metadata=metadata,
     )
 
     @dash_app.callback(
