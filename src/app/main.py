@@ -86,16 +86,20 @@ def _snapshot_to_rows(snapshot: dict) -> list[dict]:
     ]
 
 
-def load_fixture_rows(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> list[dict]:
-    """Load validated rows from the offline CSV fixture via build_comparison."""
+def _load_fixture_snapshot(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> dict:
+    """Build an analytics snapshot from the offline CSV fixture."""
     start, end = _fixture_date_bounds(fixture_path)
-    snapshot = build_comparison(
+    return build_comparison(
         lambda syms, s, e: fixture_source(syms, s, e, fixture_path=fixture_path),
         start,
         end,
         period="1Y",
     )
-    return _snapshot_to_rows(snapshot)
+
+
+def load_fixture_rows(fixture_path: Path = DEFAULT_FIXTURE_PATH) -> list[dict]:
+    """Load validated rows from the offline CSV fixture via build_comparison."""
+    return _snapshot_to_rows(_load_fixture_snapshot(fixture_path))
 
 
 def load_market_rows(
@@ -118,13 +122,7 @@ def load_market_rows(
             )
             return _snapshot_to_rows(snapshot), "LIVE (Yahoo Finance)", None, snapshot["metadata"]
         except Exception as exc:
-            start, end = _fixture_date_bounds(fixture_path)
-            snapshot = build_comparison(
-                lambda syms, s, e: fixture_source(syms, s, e, fixture_path=fixture_path),
-                start,
-                end,
-                period="1Y",
-            )
+            snapshot = _load_fixture_snapshot(fixture_path)
             warning = (
                 f"Source LIVE indisponible ({exc}). "
                 "Repli automatique sur le jeu d'essai hors ligne."
@@ -136,13 +134,7 @@ def load_market_rows(
                 snapshot["metadata"],
             )
 
-    start, end = _fixture_date_bounds(fixture_path)
-    snapshot = build_comparison(
-        lambda syms, s, e: fixture_source(syms, s, e, fixture_path=fixture_path),
-        start,
-        end,
-        period="1Y",
-    )
+    snapshot = _load_fixture_snapshot(fixture_path)
     return _snapshot_to_rows(snapshot), "HORS LIGNE (fixture locale)", None, snapshot["metadata"]
 
 
