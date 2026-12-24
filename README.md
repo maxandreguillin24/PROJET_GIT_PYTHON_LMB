@@ -2,7 +2,7 @@
 
 Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquide (`AI.PA`)** face au **CAC 40 (`^FCHI`)** sur un an, en fréquence quotidienne.
 
-> Statut : cadrage initial en cours de validation par l'enseignant.
+> Statut : finalisation documentaire et reproductibilité (P12 / jalon M3).
 
 ## Documentation
 - [Cahier des charges initial (`docs/PROJECT_SCOPE.md`)](docs/PROJECT_SCOPE.md)
@@ -12,15 +12,18 @@ Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquid
 - **Baptiste Jouve** — données, jeux d'essai, intégration et vérification sur clone propre
 - **Maxandre Guillin** — dépôt, Issues, cadrage, calculs financiers, tests et CI
 - **Louis Hohwald** — interface Dash, environnement Linux et documentation de reproduction
-## Installation et vérifications (Linux / Codespaces)
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
-./scripts/test.sh
+## Architecture du dépôt
 
-
-
-```
+```text
+PROJET_GIT_PYTHON_LMB/
+├── src/
+│   ├── data/          # Ingestion (Yahoo Finance), validation et normalisation
+│   ├── analytics/     # Filtrage par période, alignement sur dates communes, Base 100 & KPIs
+│   ├── pipeline.py    # Orchestration unifiée (build_comparison)
+│   └── app/           # Application web Dash (UI, callbacks, repli automatique hors ligne)
+├── tests/             # Suite de tests unitaires hors ligne (pytest)
+├── scripts/           # Scripts utilitaires (ex. test.sh)
+├── docs/              # Documentation complémentaire
+├── requirements.txt   # Dépendances Python du projet
+└── README.md
