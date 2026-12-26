@@ -100,3 +100,18 @@ def test_dashboard_callback_handles_insufficient_common_dates():
     assert kpis == []
     assert len(figure.data) == 0
     assert error_banner is not None
+
+
+def test_app_respects_marketpulse_live_env_var(monkeypatch):
+    monkeypatch.setenv("MARKETPULSE_LIVE", "1")
+    called = []
+
+    def fake_fetch(symbols, start, end):
+        called.append((list(symbols), start, end))
+        raise RuntimeError("Simulated live call")
+
+    monkeypatch.setattr("app.main.fetch_prices", fake_fetch)
+    rows, source_label, warning, _ = load_market_rows()
+    assert len(called) == 1
+    assert len(rows) == 9
+    assert warning is not None
