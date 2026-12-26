@@ -2,10 +2,12 @@
 
 Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquide (`AI.PA`)** face au **CAC 40 (`^FCHI`)** sur un an, en fréquence quotidienne.
 
-> Statut : finalisation documentaire et reproductibilité (P12 / jalon M3).
+> Statut : projet finalisé et vérifié sur environnement propre (jalon M3 / P13).
 
 ## Documentation
-- [Cahier des charges initial (`docs/PROJECT_SCOPE.md`)](docs/PROJECT_SCOPE.md)
+- [Cahier des charges (`docs/PROJECT_SCOPE.md`)](docs/PROJECT_SCOPE.md)
+- [Contrat de données (`docs/DATA_CONTRACT.md`)](docs/DATA_CONTRACT.md)
+- [Spécification Dash (`docs/DASH_SPEC.md`)](docs/DASH_SPEC.md)
 - [Backlog GitHub Issues](https://github.com/maxandreguillin24/PROJET_GIT_PYTHON_LMB/issues)
 
 ## Équipe
@@ -14,16 +16,24 @@ Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquid
 - **Louis Hohwald** — interface Dash, environnement Linux et documentation de reproduction
 
 ## Architecture du dépôt
+- `src/data/` : ingestion Yahoo Finance, validation et normalisation
+- `src/analytics/` : filtrage par période, dates communes, Base 100 et KPIs
+- `src/pipeline.py` : orchestration unifiée (`build_comparison`)
+- `src/app/` : application web Dash (UI, callbacks, repli automatique hors ligne)
+- `tests/` : 39 tests unitaires et d'intégration hors ligne (`pytest`)
 
-```text
-PROJET_GIT_PYTHON_LMB/
-├── src/
-│   ├── data/          # Ingestion (Yahoo Finance), validation et normalisation
-│   ├── analytics/     # Filtrage par période, alignement sur dates communes, Base 100 & KPIs
-│   ├── pipeline.py    # Orchestration unifiée (build_comparison)
-│   └── app/           # Application web Dash (UI, callbacks, repli automatique hors ligne)
-├── tests/             # Suite de tests unitaires hors ligne (pytest)
-├── scripts/           # Scripts utilitaires (ex. test.sh)
-├── docs/              # Documentation complémentaire
-├── requirements.txt   # Dépendances Python du projet
-└── README.md
+## Installation et reproduction (clone vierge)
+```bash
+git clone [https://github.com/maxandreguillin24/PROJET_GIT_PYTHON_LMB.git](https://github.com/maxandreguillin24/PROJET_GIT_PYTHON_LMB.git)
+cd PROJET_GIT_PYTHON_LMB && python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && ./scripts/test.sh
+```
+
+## Lancement de l'application Dash
+- **Mode hors ligne (défaut) :** `MARKETPULSE_LIVE=0 python -m src.app.main`
+- **Mode Yahoo Finance LIVE :** `MARKETPULSE_LIVE=1 python -m src.app.main`
+- **URL locale :** `http://127.0.0.1:8050/`
+
+## Vérification finale (P13)
+- `ruff check .`, `ruff format --check .` et `pytest -q` (39 tests verts) validés sur clone vierge.
+- Application Dash vérifiée sous Linux (Codespaces) et Windows (`HTTP 200` sur `/`).
