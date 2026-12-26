@@ -20,7 +20,7 @@ Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquid
 - `src/analytics/` : filtrage par période, dates communes, Base 100 et KPIs
 - `src/pipeline.py` : orchestration unifiée (`build_comparison`)
 - `src/app/` : application web Dash (UI, callbacks, repli automatique hors ligne)
-- `tests/` : 39 tests unitaires et d'intégration hors ligne (`pytest`)
+- `tests/` : 40 tests unitaires et d'intégration hors ligne (`pytest`)
 
 ## Installation et reproduction (clone vierge)
 ```bash
@@ -35,5 +35,5 @@ pip install -r requirements.txt && ./scripts/test.sh
 - **URL locale :** `http://127.0.0.1:8050/`
 
 ## Vérification finale (P13)
-- `ruff check .`, `ruff format --check .` et `pytest -q` (39 tests verts) validés sur clone vierge.
+- `ruff check .`, `ruff format --check .` et `pytest -q` (40 tests verts) validés sur clone vierge.
 - Application Dash vérifiée sous Linux (Codespaces) et Windows (`HTTP 200` sur `/`).
