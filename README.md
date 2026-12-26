@@ -24,7 +24,7 @@ Projet final ESILV : comparaison de **TotalEnergies (`TTE.PA`)** et **Air Liquid
 
 ## Installation et reproduction (clone vierge)
 ```bash
-git clone [https://github.com/maxandreguillin24/PROJET_GIT_PYTHON_LMB.git](https://github.com/maxandreguillin24/PROJET_GIT_PYTHON_LMB.git)
+git clone https://github.com/maxandreguillin24/PROJET_GIT_PYTHON_LMB.git
 cd PROJET_GIT_PYTHON_LMB && python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && ./scripts/test.sh
 ```
