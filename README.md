@@ -37,3 +37,9 @@ pip install -r requirements.txt && ./scripts/test.sh
 ## Vérification finale (P13)
 - `ruff check .`, `ruff format --check .` et `pytest -q` (40 tests verts) validés sur clone vierge.
 - Application Dash vérifiée sous Linux (Codespaces) et Windows (`HTTP 200` sur `/`).
+
+## Limites connues et comportement en cas de panne
+
+- **Dépendance réseau en mode LIVE (`MARKETPULSE_LIVE=1`)** : si Yahoo Finance est inaccessible ou renvoie des données incomplètes, l'application affiche un message d'erreur explicite dans l'interface sans planter. Le mode hors ligne (`MARKETPULSE_LIVE=0`) reste disponible à tout moment.
+- **Lancement de `pytest` sous Windows** : selon la stratégie de contrôle d'application Windows, `pytest.exe` peut être bloqué dans `.venv`. Utiliser `python -m pytest -q` à la place.
+- **Script `scripts/run.sh`** : non retenu dans la version finale (ou remplacé par les commandes de lancement directes documentées ci-dessus pour assurer la compatibilité Linux/macOS/WSL et Windows).
